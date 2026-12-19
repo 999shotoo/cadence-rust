@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0
+
+First Windows x64 release candidate.
+
+- Native library browsing, search, playlists, favorites and artwork.
+- Editable queue, local recommendations and configurable audio crossfade.
+- Synchronized LRCLIB lyrics and light and dark themes.
+- Settings at the bottom of the sidebar, including music folders and updates.
+- Windows installer, portable package and background updates from stable GitHub Releases.

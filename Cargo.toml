@@ -1,0 +1,33 @@
+[package]
+name = "cadence"
+version = "0.1.0"
+edition = "2024"
+description = "A native desktop music player for local libraries"
+repository = "https://github.com/999shotoo/cadence-rust"
+license = "MIT"
+publish = false
+
+[dependencies]
+ureq = "3"
+urlencoding = "2"
+eframe = { version = "0.31.1", default-features = false, features = ["glow","default_fonts","x11","wayland"] }
+serde_json = "1"
+serde = {version="1",features=["derive","rc"]}
+dirs = "7"
+walkdir = "2"
+lofty = "0.22"
+rfd = "0.15"
+rodio = {version="0.23",default-features=false,features=["playback","wav","mp3","flac","mp4","vorbis","symphonia-alac","symphonia-aiff"]}
+image = {version="0.25",default-features=false,features=["png","jpeg","webp"]}
+fastrand = "2"
+
+[profile.release]
+strip = true
+
+[target.'cfg(windows)'.dependencies]
+velopack = "=1.2.161"
+raw-window-handle="0.6"
+windows-sys={version="0.61",features=["Win32_Graphics_Dwm","Win32_UI_Controls","Win32_Foundation"]}
+
+[dev-dependencies]
+tempfile = "3"
