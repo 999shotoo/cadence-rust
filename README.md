@@ -27,6 +27,12 @@ The first scan uses the system Music directory. Open Settings at the bottom of t
 
 Space toggles playback. Left and right move between tracks. Ctrl+F focuses search and Escape clears it.
 
+The waveform in the title bar toggles reduced motion. The half-filled circle switches between light and dark themes. Both preferences are also available in Settings.
+
+On Windows, closing Cadence while playing keeps music running in the notification area. Left-click the Cadence tray icon to reopen, middle-click to pause or resume, and right-click for the native playback menu. Its appearance follows the Windows theme. Closing a paused or idle window exits normally. Turn this behavior off under Settings → Windows & Discord.
+
+Discord Rich Presence is optional and off by default. Cadence connects to the running Discord desktop app through its local IPC interface and includes its public Application ID, so no login code is needed. The activity uses the `cadence-icon` Rich Presence asset. Upload `assets/cadence-icon.png` to that application's Rich Presence assets with the key `cadence-icon` to show the logo in Discord; local music files are not uploaded. Allow activity sharing in Discord. While playing, Cadence shares the title, artist and playback timestamps with Discord, including in the tray. Pausing or disabling sharing clears the activity. Custom builds can override the ID using the CADENCE_DISCORD_APP_ID environment variable at compile time.
+
 Settings includes dark mode, reduced motion, automatic queueing and playback transitions. Crossfade defaults to five seconds. Choose 1–12 seconds and either equal power for a steadier perceived level or linear for a softer midpoint. The optional short fade overlaps manual skips by up to 450 ms. Automatic transitions respect the queue, skip repeat-one, and shorten the overlap for short tracks. Seeking ends the overlap. The displayed track and lyrics switch when the next track starts.
 
 Pick a song in All tracks, an artist page, or search results to queue up to 25 more local tracks. The mix prioritizes the artist, genre and album, then fills remaining slots from your library. Play all, Shuffle, and selecting tracks inside an album or playlist use the selected collection.
@@ -40,7 +46,9 @@ On Windows, preferences, playlists and favorites live in `%APPDATA%\CadenceRust\
 ## Source
 
 - src/main.rs handles the window, application state and dialogs.
+- assets/circle-black-white.svg supplies the app and tray icon; the in-app logo remains the native waveform mark. The transparent mark variants are kept in assets/ for metadata use.
 - src/updates.rs handles GitHub release checks and verified downloads for packaged Windows builds.
+- src/tray.rs handles background playback controls and src/presence.rs publishes optional Discord activity through local IPC.
 - src/panels.rs and src/paint.rs implement the interface and artwork.
 - src/queue.rs renders the queue and edits the playback order held by the deck in src/music.rs.
 - src/settings.rs groups playback, appearance and music folder controls. src/mixer.rs applies fade curves to the audio stream.

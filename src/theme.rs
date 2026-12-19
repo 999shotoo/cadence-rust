@@ -21,7 +21,15 @@ pub fn apply(ctx: &Context, dark: bool, reduced: bool) {
     let accent = pair(0xb45638, 0xf09572);
     ctx.style_mut(|s| {
         s.animation_time = if reduced { 0. } else { 0.16 };
+        s.spacing.menu_margin = 5.into();
         let v = &mut s.visuals;
+        v.menu_corner_radius = 9.into();
+        v.popup_shadow = epaint::Shadow {
+            offset: [0, 4],
+            blur: 16,
+            spread: 0,
+            color: Color32::from_black_alpha(if dark { 76 } else { 32 }),
+        };
         v.dark_mode = dark;
         v.panel_fill = bg;
         v.faint_bg_color = side;
@@ -31,6 +39,7 @@ pub fn apply(ctx: &Context, dark: bool, reduced: bool) {
         v.window_corner_radius = 12.into();
         v.override_text_color = Some(fg);
         v.hyperlink_color = accent;
+        v.text_cursor.stroke.color = accent;
         v.selection.bg_fill = blend(bg, accent, 0.3);
         v.selection.stroke = Stroke::new(1.0f32, accent);
         v.widgets.noninteractive.fg_stroke.color = sub;

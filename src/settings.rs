@@ -121,6 +121,27 @@ impl App {
             );
             #[cfg(windows)]
             {
+                let expanded = self.lib.discord;
+                let card = group(ui, width, "WINDOWS & DISCORD", if expanded { 3 } else { 2 });
+                save |= switch(
+                    ui,
+                    row(card, 0),
+                    "Close to tray while music is playing",
+                    &mut self.lib.close_to_tray,
+                );
+                save |= switch(
+                    ui,
+                    row(card, 1),
+                    "Share the current song on Discord",
+                    &mut self.lib.discord,
+                );
+                if expanded {
+                    let r = row(card, 2);
+                    text(ui, x + 16., r.center().y, self.presence.message, 14., c.sub);
+                }
+            }
+            #[cfg(windows)]
+            {
                 let card = group(
                     ui,
                     width,
@@ -156,7 +177,7 @@ impl App {
                 }
             }
             if save {
-                self.save()
+                self.save_preferences()
             }
             let roots = self.lib.roots();
             let card = group(ui, width, "MUSIC FOLDERS", roots.len() + 1);

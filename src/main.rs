@@ -1,9 +1,14 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod app_icon;
 mod lyrics;
 mod mixer;
 mod motion;
+#[cfg(windows)]
+mod presence;
 mod settings;
 mod theme;
+#[cfg(windows)]
+mod tray;
 #[cfg(windows)]
 mod updates;
 use motion::*;
@@ -43,6 +48,10 @@ struct Animations {
 }
 struct App {
     #[cfg(windows)]
+    background: tray::Background,
+    #[cfg(windows)]
+    presence: presence::Presence,
+    #[cfg(windows)]
     updates: updates::Updates,
     lyrics: lyrics::Lyrics,
     animations: Animations,
@@ -60,6 +69,42 @@ struct App {
     toast: Option<(String, Instant)>,
     save_error: Option<String>,
     read_only: bool,
+}
+fn dialog_actions(ui: &mut Ui, action: &str, valid: bool, close: &mut bool) -> bool {
+    let c = palette(ui);
+    let (_, row) = ui.allocate_space(vec2(ui.available_width(), 30.));
+    let mut button = |label: &str, r: Rect, primary: bool, enabled: bool| {
+        let response = enabled.then(|| hit(ui, r, label));
+        let hover = response.as_ref().map_or(0., |h| highlight(ui, h));
+        let (bg, fg) = if !enabled {
+            (blend(c.panel, c.line, 0.58), c.sub)
+        } else if primary {
+            (blend(c.accent, c.fg, hover * 0.09), c.bg)
+        } else {
+            (blend(c.panel, c.line, hover * 0.65), c.fg)
+        };
+        fill(ui, r, 6, bg);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            label,
+            FontId::proportional(13.),
+            fg,
+        );
+        response.is_some_and(|h| h.clicked())
+    };
+    *close |= button(
+        "Cancel",
+        rect(row.right() - 181., row.top(), 66., 30.),
+        false,
+        true,
+    );
+    button(
+        action,
+        rect(row.right() - 108., row.top(), 108., 30.),
+        true,
+        valid,
+    )
 }
 impl App {
     fn new() -> Self {
@@ -93,6 +138,10 @@ impl App {
         Self {
             #[cfg(windows)]
             updates: Default::default(),
+            #[cfg(windows)]
+            background: Default::default(),
+            #[cfg(windows)]
+            presence: Default::default(),
             lyrics: Default::default(),
             animations: Default::default(),
             filtering: None,
@@ -131,6 +180,9 @@ impl App {
     }
     fn save(&mut self) {
         self.view.dirty = true;
+        self.save_preferences()
+    }
+    fn save_preferences(&mut self) {
         if !self.read_only {
             self.save_error = self
                 .lib
@@ -278,73 +330,113 @@ impl App {
         let t = self.animations.dialog.progress(ctx, 0.18);
         let dialog = Modal::new(Id::new("dialog"))
             .backdrop_color(Color32::from_black_alpha((100. * t) as u8))
-            .frame(Frame::popup(&ctx.style()).inner_margin(18))
+            .frame(
+                Frame::popup(&ctx.style())
+                    .inner_margin(15)
+                    .corner_radius(10),
+            )
             .show(ctx, |ui| {
                 let c = palette(ui);
                 ui.set_opacity(t);
-                ui.set_width(340.);
-                ui.spacing_mut().item_spacing = vec2(10., 12.);
-                ui.spacing_mut().button_padding = vec2(14., 9.);
+                ui.set_width(292.);
+                ui.spacing_mut().item_spacing = vec2(8., 10.);
+                let title = match &mode {
+                    Dialog::Choose(_) => "Add to playlist",
+                    Dialog::Name(Some(_), _) => "Rename playlist",
+                    Dialog::Name(None, _) => "New playlist",
+                    Dialog::Delete(_) => "Delete playlist?",
+                    Dialog::Remove(_) => "Remove music folder?",
+                };
+                let (_, header) = ui.allocate_space(vec2(ui.available_width(), 23.));
+                let center = header.center().y;
+                text(ui, header.left(), center, title, 17., c.fg);
+                if icon(
+                    ui,
+                    header.right() - 13.,
+                    center,
+                    "close",
+                    "Close dialog",
+                    false,
+                ) {
+                    close = true;
+                }
                 match mode {
                     Dialog::Choose(song) => {
-                        ui.heading("Add to playlist");
-                        ui.label(&song.title);
-                        ScrollArea::vertical().max_height(260.).show(ui, |ui| {
+                        let mut changed = false;
+                        ui.label(RichText::new(&song.title).color(c.sub).size(13.));
+                        ScrollArea::vertical().max_height(205.).show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 1.;
                             for list in &mut self.lib.playlists {
                                 let has = list.tracks.contains(&song.path);
-                                if ui
-                                    .selectable_label(
-                                        has,
-                                        format!("{}  {}", if has { "✓" } else { "+" }, list.name),
-                                    )
-                                    .clicked()
-                                {
+                                if option_row(
+                                    ui,
+                                    if has { "check" } else { "plus" },
+                                    &list.name,
+                                    has,
+                                ) {
                                     if has {
                                         list.tracks.retain(|p| p != &song.path)
                                     } else {
                                         list.tracks.push(song.path.clone())
                                     }
-                                    close = true;
+                                    changed = true;
                                 }
                             }
                         });
-                        if close {
+                        if changed {
+                            close = true;
                             self.save()
                         }
-                        if ui.button("+  New playlist").clicked() {
+                        if dialog_actions(ui, "New playlist", true, &mut close) {
                             self.name.clear();
                             self.dialog = Some(Dialog::Name(None, Some(song.path.clone())))
                         }
                     }
                     Dialog::Name(id, track) => {
-                        ui.heading(if id.is_some() {
-                            "Rename playlist"
-                        } else {
-                            "New playlist"
-                        });
-                        let edit = ui.add(
+                        let (_, field) = ui.allocate_space(vec2(ui.available_width(), 34.));
+                        fill(ui, field, 6, c.bg);
+                        let edit = ui.put(
+                            field.shrink2(vec2(10., 6.)),
                             TextEdit::singleline(&mut self.name)
-                                .desired_width(322.)
-                                .hint_text("Playlist name")
+                                .id(Id::new("playlist-name"))
+                                .frame(false)
+                                .margin(Vec2::ZERO)
+                                .vertical_align(Align::Center)
+                                .font(FontId::proportional(14.))
+                                .hint_text(RichText::new("Playlist name").color(c.sub))
+                                .desired_width(field.width() - 20.)
                                 .char_limit(60),
                         );
                         edit.request_focus();
+                        ui.painter().rect_stroke(
+                            field,
+                            6,
+                            Stroke::new(1.0_f32, if edit.has_focus() { c.accent } else { c.line }),
+                            StrokeKind::Inside,
+                        );
                         let name = self.name.trim().to_owned();
                         let duplicate = self.lib.playlists.iter().any(|p| {
                             Some(&p.id) != id.as_ref()
                                 && p.name.to_lowercase() == name.to_lowercase()
                         });
-                        if duplicate {
-                            ui.colored_label(c.accent, "That name is already in use.");
-                        }
                         let valid = !name.is_empty() && !duplicate;
-                        if ui
-                            .add_enabled(
-                                valid,
-                                Button::new(RichText::new("Save playlist").color(c.bg))
-                                    .fill(c.accent),
-                            )
-                            .clicked()
+                        if duplicate {
+                            let (_, feedback) = ui.allocate_space(vec2(ui.available_width(), 14.));
+                            text(
+                                ui,
+                                feedback.left(),
+                                feedback.center().y,
+                                "That name is already in use.",
+                                14.,
+                                c.accent,
+                            );
+                        }
+                        let action = if id.is_some() {
+                            "Save changes"
+                        } else {
+                            "Create playlist"
+                        };
+                        if dialog_actions(ui, action, valid, &mut close)
                             || valid && ui.input(|i| i.key_pressed(Key::Enter))
                         {
                             if let Some(id) = id {
@@ -366,9 +458,8 @@ impl App {
                         }
                     }
                     Dialog::Delete(id) => {
-                        ui.heading("Delete this playlist?");
                         ui.label("Your audio files will stay on disk.");
-                        if ui.button("Delete playlist").clicked() {
+                        if dialog_actions(ui, "Delete playlist", true, &mut close) {
                             self.lib.playlists.retain(|p| p.id != id);
                             self.view.go(Page::All);
                             self.view
@@ -379,19 +470,15 @@ impl App {
                         }
                     }
                     Dialog::Remove(path) => {
-                        ui.heading("Remove folder from library?");
                         ui.label(path.to_string_lossy());
                         ui.label("This keeps all files on disk.");
-                        if ui.button("Remove folder").clicked() {
+                        if dialog_actions(ui, "Remove folder", true, &mut close) {
                             self.lib.folders.retain(|p| p != &path);
                             self.save();
                             self.rescan();
                             close = true
                         }
                     }
-                }
-                if ui.button("Cancel").clicked() {
-                    close = true
                 }
             });
         if close || dialog.should_close() {
@@ -412,6 +499,17 @@ impl App {
                 || i.screen_rect().width() < 400.
                 || i.screen_rect().height() < 200.
         });
+        #[cfg(windows)]
+        {
+            self.handle_tray(ctx);
+            let hidden = self.background.hidden;
+            self.tick(ctx, minimized || hidden);
+            self.presence.sync(ctx, &self.lib, &self.deck);
+            if hidden {
+                return;
+            }
+        }
+        #[cfg(not(windows))]
         self.tick(ctx, minimized);
         if minimized {
             return;
@@ -502,12 +600,13 @@ impl App {
     }
 }
 #[cfg(windows)]
-fn style(cc: &eframe::CreationContext) {
+fn style(cc: &eframe::CreationContext, background: &mut tray::Background) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{Graphics::Dwm::*, UI::Controls::MARGINS};
     if let Ok(handle) = cc.window_handle() {
         if let RawWindowHandle::Win32(raw) = handle.as_raw() {
             let hwnd = raw.hwnd.get() as _;
+            background.hwnd = hwnd;
             let corners = DWMWCP_ROUND;
             let margins = MARGINS {
                 cxLeftWidth: 1,
@@ -537,18 +636,20 @@ fn main() -> eframe::Result {
             .with_inner_size([1190., 780.])
             .with_min_inner_size([890., 610.])
             .with_decorations(false)
-            .with_resizable(true),
+            .with_resizable(true)
+            .with_icon(app_icon::icon_data(64)),
         ..Default::default()
     };
     eframe::run_native(
         "Cadence",
         opts,
         Box::new(|cc| {
+            let mut app = App::new();
             #[cfg(windows)]
-            style(cc);
+            style(cc, &mut app.background);
             install_fonts(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(Visuals::light());
-            Ok(Box::new(App::new()))
+            Ok(Box::new(app))
         }),
     )
 }

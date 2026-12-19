@@ -5,6 +5,13 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
+
+pub fn discord_app_id() -> &'static str {
+    option_env!("CADENCE_DISCORD_APP_ID")
+        .filter(|id| !id.is_empty())
+        .unwrap_or("1583965530019074201")
+}
+
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Playlist {
     pub id: String,
@@ -20,6 +27,8 @@ pub struct Library {
     pub mixer: crate::mixer::MixerSettings,
     pub automatic_mix: bool,
     pub auto_update: bool,
+    pub close_to_tray: bool,
+    pub discord: bool,
     pub dark: bool,
     pub reduced_motion: bool,
     pub volume: f32,
@@ -30,6 +39,8 @@ impl Default for Library {
             mixer: Default::default(),
             automatic_mix: true,
             auto_update: true,
+            close_to_tray: true,
+            discord: false,
             dark: false,
             reduced_motion: false,
             volume: 0.65,

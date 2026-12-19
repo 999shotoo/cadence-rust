@@ -91,29 +91,18 @@ pub fn glyph(ui: &Ui, at: Pos2, kind: &str, c: Color32, size: f32) {
                 p.circle_stroke(q(x, y), size * 0.093, stroke);
             }
         }
-        "sun" => {
-            p.circle_stroke(at, size * 0.21, stroke);
-            for i in 0..8 {
-                let d = Vec2::angled(i as f32 * std::f32::consts::FRAC_PI_4) * size;
-                p.line_segment([at + d * 0.32, at + d * 0.45], stroke);
-            }
-        }
-        "moon" => {
-            line(&[
-                (0., -10.),
-                (-5., -8.),
-                (-9., -3.),
-                (-9., 3.),
-                (-5., 8.),
-                (1., 10.),
-                (6., 8.),
-                (10., 3.),
-                (5., 4.),
-                (0., 2.),
-                (-2., -3.),
-                (-1., -8.),
-                (0., -10.),
-            ]);
+        "theme" => {
+            let radius = size * 0.42;
+            p.circle_stroke(at, radius, stroke);
+            let start = if ui.visuals().dark_mode {
+                std::f32::consts::FRAC_PI_2
+            } else {
+                -std::f32::consts::FRAC_PI_2
+            };
+            let half = (0..=32)
+                .map(|i| at + Vec2::angled(start + std::f32::consts::PI * i as f32 / 32.) * radius)
+                .collect();
+            p.add(Shape::convex_polygon(half, c, Stroke::NONE));
         }
         "motion" => {
             line(&[
@@ -205,6 +194,15 @@ pub fn glyph(ui: &Ui, at: Pos2, kind: &str, c: Color32, size: f32) {
                 line(&[(-9., y), (9., y)]);
             }
         }
+        "check" => line(&[(-7., 0.), (-2., 5.), (7., -5.)]),
+        "edit" => line(&[
+            (-7., 7.),
+            (-6., 3.),
+            (4., -7.),
+            (7., -4.),
+            (-3., 6.),
+            (-7., 7.),
+        ]),
         "plus" => {
             line(&[(0., -7.), (0., 7.)]);
             line(&[(-7., 0.), (7., 0.)]);
@@ -369,4 +367,63 @@ pub fn sleeve(ui: &Ui, r: Rect, key: &str) {
         p.circle_stroke(o, w * i as f32 * 0.092, Stroke::new(w * 0.026, col(b)));
     }
     p.circle_filled(o, w * 0.105, col(b));
+}
+
+pub fn option_row(ui: &mut Ui, key: &str, label: &str, selected: bool) -> bool {
+    let c = palette(ui);
+    let (id, r) = ui.allocate_space(vec2(ui.available_width(), 29.));
+    let h = ui
+        .interact(r, id, Sense::click())
+        .on_hover_cursor(CursorIcon::PointingHand);
+    let t = highlight(ui, &h);
+    fill(
+        ui,
+        r,
+        5,
+        blend(
+            c.panel,
+            c.accent,
+            0.16 * t + if selected { 0.06 } else { 0. },
+        ),
+    );
+    glyph(
+        ui,
+        pos2(r.left() + 16., r.center().y),
+        key,
+        if selected || key == "liked" {
+            c.accent
+        } else {
+            blend(c.sub, c.accent, t)
+        },
+        16.,
+    );
+    clip(
+        ui,
+        r.left() + 33.,
+        r.center().y,
+        r.width() - 39.,
+        label,
+        13.5,
+        c.fg,
+    );
+    h.clicked()
+}
+pub fn menu_item(ui: &mut Ui, key: &str, label: &str) -> bool {
+    ui.set_width(191.);
+    ui.spacing_mut().item_spacing = vec2(0., 1.);
+    if option_row(ui, key, label, false) {
+        ui.close_menu();
+        true
+    } else {
+        false
+    }
+}
+pub fn menu_rule(ui: &mut Ui) {
+    let (_, r) = ui.allocate_space(vec2(ui.available_width(), 7.));
+    fill(
+        ui,
+        rect(r.left() + 7., r.center().y, r.width() - 14., 1.),
+        0,
+        palette(ui).line,
+    );
 }

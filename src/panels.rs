@@ -6,7 +6,7 @@ fn track_count(n: usize) -> String {
         format!("{n} tracks")
     }
 }
-fn nav(ui: &mut Ui, y: f32, title: &str, key: &str, on: bool) -> bool {
+fn nav(ui: &mut Ui, y: f32, title: &str, key: &str, on: bool) -> Response {
     let colors = palette(ui);
     let r = rect(12., y, 177., 36.);
     let res = hit(ui, r, ("nav", title, key));
@@ -23,7 +23,7 @@ fn nav(ui: &mut Ui, y: f32, title: &str, key: &str, on: bool) -> bool {
     let c = blend(colors.sub, colors.accent, t);
     glyph(ui, pos2(35., y + 19.), key, c, 20.);
     clip(ui, 56., y + 19., 126., title, 15., c);
-    res.clicked()
+    res
 }
 pub(super) fn slider(ui: &mut Ui, r: Rect, id: &str, v: f32) -> (Option<f32>, bool) {
     let colors = palette(ui);
@@ -57,7 +57,7 @@ impl App {
         fill(ui, rect(0., 0., w, 63.), 0, colors.side);
         let max = !ui.input(|i| i.viewport().maximized.unwrap_or(false));
         let drag = ui.interact(
-            rect(4., 4., w - 128., 54.),
+            rect(4., 4., w - 230., 54.),
             Id::new("title"),
             Sense::click_and_drag(),
         );
@@ -113,13 +113,45 @@ impl App {
         }
         if self.lyrics.open && self.dialog.is_none() && ui.input(|i| i.key_pressed(Key::Escape)) {
             self.lyrics.open = false;
-        } else if !self.view.search.is_empty()
+        } else if self.dialog.is_none()
+            && !self.view.search.is_empty()
             && (icon(ui, sw + 232., 31., "close", "Clear", false)
                 || ui.input(|i| i.key_pressed(Key::Escape)))
         {
             self.view.search.clear();
             self.view.invalidate()
         }
+        if icon(
+            ui,
+            w - 204.,
+            31.,
+            "motion",
+            if self.lib.reduced_motion {
+                "Enable motion"
+            } else {
+                "Reduce motion"
+            },
+            self.lib.reduced_motion,
+        ) {
+            self.lib.reduced_motion = !self.lib.reduced_motion;
+            self.save_preferences();
+        }
+        if icon(
+            ui,
+            w - 165.,
+            31.,
+            "theme",
+            if self.lib.dark {
+                "Switch to light mode"
+            } else {
+                "Switch to dark mode"
+            },
+            false,
+        ) {
+            self.lib.dark = !self.lib.dark;
+            self.save_preferences();
+        }
+        fill(ui, rect(w - 135., 20., 1., 22.), 0, colors.line);
         for (offset, key, label, cmd) in [
             (104., "minus", "Minimize", Minimized(true)),
             (65., "max", "Maximize / restore", Maximized(max)),
@@ -180,7 +212,9 @@ impl App {
                 &page.title(&self.lib),
                 key,
                 target == i as i32 && self.view.search.is_empty(),
-            ) {
+            )
+            .clicked()
+            {
                 self.view.go(page)
             }
         }
@@ -190,18 +224,28 @@ impl App {
         let mut child = area(ui, rect(0., 396., 200., h - 498.), "lists");
         ScrollArea::vertical().show(&mut child, |ui| {
             if self.lib.playlists.is_empty() {
-                new |= nav(ui, 396., "New playlist", "plus", false)
+                new |= nav(ui, 396., "New playlist", "plus", false).clicked()
             }
             for p in &self.lib.playlists {
                 let (_, r) = ui.allocate_space(vec2(184., 42.));
                 let page = Page::Playlist(p.id.clone());
-                if nav(
+                let item = nav(
                     ui,
                     r.top(),
                     &p.name,
                     "list",
                     page == self.view.page && self.view.search.is_empty(),
-                ) {
+                );
+                item.context_menu(|ui| {
+                    if menu_item(ui, "edit", "Rename playlist") {
+                        self.name = p.name.clone();
+                        self.dialog = Some(Dialog::Name(Some(p.id.clone()), None));
+                    }
+                    if menu_item(ui, "minus", "Delete playlist") {
+                        self.dialog = Some(Dialog::Delete(p.id.clone()));
+                    }
+                });
+                if item.clicked() {
                     self.view.go(page)
                 }
             }
@@ -217,7 +261,9 @@ impl App {
             "Settings",
             "settings",
             self.view.page == Page::Settings && self.view.search.is_empty(),
-        ) {
+        )
+        .clicked()
+        {
             self.view.go(Page::Settings)
         }
         #[cfg(windows)]
@@ -257,6 +303,24 @@ impl App {
             self.settings_page(ui, w, h, reset);
             return;
         }
+        ui.interact(
+            rect(201., 148., w - 201., h - 148.),
+            ui.id().with("library-background"),
+            Sense::click(),
+        )
+        .context_menu(|ui| {
+            if menu_item(ui, "plus", "New playlist") {
+                self.name.clear();
+                self.dialog = Some(Dialog::Name(None, None));
+            }
+            if menu_item(ui, "queue", "Open queue") {
+                self.view.go(Page::Queue);
+            }
+            menu_rule(ui);
+            if menu_item(ui, "settings", "Settings") {
+                self.view.go(Page::Settings);
+            }
+        });
         let n = self.view.rows.len();
         let mins = self.view.minutes;
         let playlist = !query && matches!(self.view.page, Page::Playlist(_));
@@ -448,8 +512,12 @@ impl App {
                 let (_, r) = ui.allocate_space(vec2(width - 12., 49.));
                 let y = r.center().y;
                 let active = self.deck.song.as_ref().is_some_and(|a| a.path == s.path);
-                let row = hit(ui, rect(x, r.top(), width - 126., 49.), ("song", i))
-                    .on_hover_text(&s.path);
+                let row = hit(
+                    ui,
+                    rect(x, r.top(), width - 126., 49.),
+                    ("song", &s.path, i),
+                )
+                .on_hover_text(&s.path);
                 fill(
                     ui,
                     rect(x, r.bottom() - 1., width - 12., 1.),
@@ -480,28 +548,53 @@ impl App {
                         16.,
                     )
                 } else {
-                    text(ui, x + 8., y, i + 1, 13., colors.sub)
+                    ui.painter().text(
+                        pos2(x + 29., y),
+                        Align2::RIGHT_CENTER,
+                        (i + 1).to_string(),
+                        FontId::proportional(13.),
+                        colors.sub,
+                    );
                 }
+                let liked = self.lib.favorites.contains(&s.path);
+                let mut toggle_favorite = false;
+                let mut remove = false;
+                let mut play = false;
                 row.context_menu(|ui| {
-                    if ui.button("Play next").clicked() {
+                    play = if active && self.deck.playing() {
+                        menu_item(ui, "pause", "Pause")
+                    } else {
+                        menu_item(ui, "play", "Play")
+                    };
+                    if menu_item(ui, "next", "Play next") {
                         self.deck.enqueue(s.clone(), true);
                         self.notice("Playing next");
-                        ui.close_menu();
                     }
-                    if ui.button("Add to queue").clicked() {
+                    if menu_item(ui, "queue", "Add to queue") {
                         self.deck.enqueue(s.clone(), false);
                         self.notice("Added to queue");
-                        ui.close_menu();
+                    }
+                    menu_rule(ui);
+                    toggle_favorite = if liked {
+                        menu_item(ui, "liked", "Remove from favorites")
+                    } else {
+                        menu_item(ui, "heart", "Add to favorites")
+                    };
+                    if menu_item(ui, "list", "Add to playlist") {
+                        self.dialog = Some(Dialog::Choose(s.clone()));
+                    }
+                    if playlist {
+                        remove = menu_item(ui, "minus", "Remove from playlist");
                     }
                 });
-                if row.clicked() {
+                if play || row.clicked() {
                     if active {
                         self.deck.toggle(&self.view.rows)
                     } else {
                         self.play_selection(i)
                     }
                 }
-                self.covers.draw(ui, rect(x + 35., y - 19., 38., 38.), &s);
+                self.covers.draw(ui, rect(x + 42., y - 19., 38., 38.), &s);
                 clip(
                     ui,
                     col,
@@ -527,7 +620,6 @@ impl App {
                         self.deck.enqueue(s.clone(), false);
                         self.notice("Added to queue");
                     }
-                    let liked = self.lib.favorites.contains(&s.path);
                     if icon(
                         ui,
                         end - 65.,
@@ -535,7 +627,8 @@ impl App {
                         if liked { "liked" } else { "heart" },
                         "Favorite",
                         liked,
-                    ) {
+                    ) || toggle_favorite
+                    {
                         if liked {
                             self.lib.favorites.remove(&s.path);
                         } else {
@@ -544,7 +637,8 @@ impl App {
                         self.save()
                     }
                     if !query && let Page::Playlist(id) = &self.view.page {
-                        if icon(ui, end - 25., y, "minus", "Remove from playlist", false)
+                        if (icon(ui, end - 25., y, "minus", "Remove from playlist", false)
+                            || remove)
                             && let Some(p) = self.lib.playlists.iter_mut().find(|p| p.id == *id)
                         {
                             p.tracks.retain(|t| t != &s.path);

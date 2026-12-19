@@ -71,6 +71,41 @@ fn appearance_migration() {
     assert!(loaded.dark && loaded.reduced_motion);
     assert_eq!(loaded.volume, 0.25);
 }
+
+#[test]
+fn discord_app_id_is_configured() {
+    let expected = option_env!("CADENCE_DISCORD_APP_ID")
+        .filter(|id| !id.is_empty())
+        .unwrap_or("1583965530019074201");
+    assert_eq!(discord_app_id(), expected);
+}
+
+#[test]
+#[cfg(windows)]
+fn settings_sections_do_not_overlap_with_discord_enabled() {
+    let ctx = Context::default();
+    install_fonts(&ctx);
+    let mut app = App::with_library(Library::default(), None, None);
+    app.lib.discord = true;
+    app.view.go(Page::Settings);
+    let input = RawInput {
+        screen_rect: Some(rect(0., 0., 1190., 1080.)),
+        ..Default::default()
+    };
+    let output = ctx.run(input, |ctx| app.render(ctx));
+    let y = |label: &str| {
+        output
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                Shape::Text(text) if text.galley.text() == label => Some(text.pos.y),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing settings text: {label}"))
+    };
+    assert!(y("UPDATES") > y("Waiting for playback") + 30.);
+}
+
 #[test]
 fn latest_query_wins() {
     let mut app = App::with_library(Library::default(), None, None);
@@ -466,4 +501,61 @@ fn crossfade_playback() {
     deck.step(false, false);
     assert_eq!(deck.pos, 3);
     assert!(deck.fading.is_none());
+}
+
+#[test]
+fn title_bar_preferences_and_playlist_dialog() {
+    let ctx = Context::default();
+    install_fonts(&ctx);
+    let mut app = App::with_library(Library::default(), None, None);
+    app.read_only = true;
+    let frame = |app: &mut App, events: Vec<Event>| {
+        let input = RawInput {
+            screen_rect: Some(rect(0., 0., 890., 610.)),
+            events,
+            ..Default::default()
+        };
+        ctx.run(input, |ctx| app.render(ctx))
+    };
+    let click = |app: &mut App, pos: Pos2| {
+        for pressed in [true, false] {
+            frame(
+                app,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::default(),
+                    },
+                ],
+            );
+        }
+    };
+    frame(&mut app, vec![]);
+    click(&mut app, pos2(725., 31.));
+    click(&mut app, pos2(686., 31.));
+    assert!(app.lib.dark && app.lib.reduced_motion);
+    app.dialog = Some(Dialog::Name(None, None));
+    frame(&mut app, vec![]);
+    let output = frame(&mut app, vec![]);
+    let button = |label: &str| {
+        output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                Shape::Text(t) if t.galley.text() == label => Some(t.pos + t.galley.size() / 2.),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let create = button("Create playlist");
+    assert!((button("Cancel").y - create.y).abs() < 1.);
+    click(&mut app, create);
+    assert!(app.dialog.is_some() && app.lib.playlists.is_empty());
+    frame(&mut app, vec![Event::Text("Evening".into())]);
+    click(&mut app, create);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.lib.playlists[0].name, "Evening");
 }
