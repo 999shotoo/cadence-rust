@@ -1,64 +1,154 @@
 # Cadence
 
-Cadence is a native music player for your local collection, built with Rust, eframe/egui and rodio. Browse by artist or album, edit your queue, crossfade songs and follow synchronized lyrics.
+Cadence is a standalone, native music player for your local collection. It is written in Rust and renders its interface with eframe/egui. Music scanning, playback, playlists, favorites and the queue work locally. Optional lyrics lookup contacts LRCLIB, and Discord Rich Presence connects to the running Discord desktop app as described below.
 
-## Windows x64
+## Features
 
-Get the installer or portable ZIP from [GitHub Releases](https://github.com/999shotoo/cadence-rust/releases) once published. Run `Cadence-win-Setup.exe` to install, or extract the entire portable ZIP and run the top-level `Cadence.exe`. Keep the portable package together in a writable folder. The packages are unsigned.
+- Browse tracks, albums and artists; search your library and filter favorites, folders or playlists.
+- Play local MP3, FLAC, OGG, WAV, M4A, AIFF, AIF and OGA files.
+- Read track metadata and embedded cover art from supported audio files.
+- Create playlists, favorite tracks, add tracks to the queue and reorder or remove upcoming tracks.
+- Automatically queue similar tracks, with priorities for artist, genre and album.
+- Crossfade tracks using an equal-power or linear curve, and optionally fade manual skips.
+- View synchronized lyrics from LRCLIB when a match is available.
+- On Windows, optionally show playback through Discord Rich Presence and keep playback running in the notification area.
 
-Packaged Windows builds check for stable releases at startup and daily while running. New versions download in the background. Restart from Settings when ready or allow the update to apply at next launch. Turn off automatic downloads under Settings → Updates to check manually. The single executable from a Cargo build runs independently without an update service.
+Windows x64 is the tested distribution target. Linux and macOS builds are unverified.
 
-Windows x64 is the current distribution target. Linux and macOS builds are unverified. See [release instructions](RELEASING.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+## Screenshots
 
-## Development
+App screenshots can be added under `assets/screenshots/`. These slots cover the main parts of the app; add each image at the matching path and uncomment its Markdown line:
 
-With stable Rust, CMake and the Windows MSVC C++ build tools installed, run from this directory:
+- Main library: `assets/screenshots/library.png`
+  <!-- ![Cadence library](assets/screenshots/library.png) -->
+- Album or artist browsing: `assets/screenshots/browse.png`
+  <!-- ![Album and artist browsing](assets/screenshots/browse.png) -->
+- Queue and playback: `assets/screenshots/queue.png`
+  <!-- ![Playback queue](assets/screenshots/queue.png) -->
+- Synchronized lyrics: `assets/screenshots/lyrics.png`
+  <!-- ![Synchronized lyrics](assets/screenshots/lyrics.png) -->
+- Settings: `assets/screenshots/settings.png`
+  <!-- ![Cadence settings](assets/screenshots/settings.png) -->
 
-```sh
-cargo run --locked --release
-cargo test --locked --release
+## App artwork
+
+The circular mark is used for the app and notification-area icon. The transparent mark variants are in `assets/`; the waveform mark remains in the in-app interface.
+
+<p align="center">
+  <img src="assets/circle-black-white.svg" alt="Cadence app icon" width="144">
+</p>
+
+## Install
+
+Download the installer or portable ZIP from [GitHub Releases](https://github.com/999shotoo/cadence-rust/releases) when a release is available. The installer is named `Cadence-win-Setup.exe`. For the portable version, extract the entire ZIP into a writable folder and run the top-level `Cadence.exe`; keep the extracted files together.
+
+Windows packages are unsigned. Packaged builds check for stable releases at startup and daily while running. Updates download in the background; restart from Settings to apply one, or let it apply at the next launch. Automatic downloads can be disabled under **Settings → Updates**. A binary built with Cargo runs on its own and does not use the packaged updater.
+
+## First launch and library
+
+On first launch, Cadence scans the operating system's default Music folder. To add more locations, open **Settings → Music folders → Add folder**. You can view, remove or rescan added folders there. Removing a folder removes it from the library; it does not delete files from disk.
+
+Browse **All tracks**, **Albums** or **Artists**, or use search to find matching titles, artists and albums. Click a track to play it. Use the heart to add or remove a favorite, the plus button to add a track to a playlist, and the queue button to add it to the queue. Right-click a track for more actions, including **Play next**.
+
+When automatic queueing is enabled, starting a track can add up to 25 similar tracks from the current library. Tracks are prioritized by artist, genre and album, then the remaining queue is filled from the library. **Play all**, **Shuffle** and starting a track inside a collection use that collection.
+
+### Queue
+
+Open the queue with the list button beside Repeat. Click an upcoming track to play it, use the arrows to reorder tracks, or remove a track with the close button. **Clear queue** leaves the currently playing track alone. Tracks added manually keep their priority and position when shuffle changes. The queue is for the current session and is not saved between launches.
+
+### Keyboard and playback controls
+
+| Key or action | Result |
+| --- | --- |
+| Space | Play or pause |
+| Left / Right | Move to the previous or next track |
+| Ctrl+F | Focus library search |
+| Escape | Clear search, or return from lyrics |
+| Click the title bar waveform | Toggle reduced motion |
+| Click the half-filled circle | Switch between light and dark themes |
+
+Use the playback controls to seek, change volume, shuffle and cycle Repeat through off, all and one. The appearance and reduced-motion preferences are also available in Settings.
+
+## Artwork and lyrics
+
+Cadence reads embedded cover art from local tracks for display in the player. Click the now-playing artwork or title to open lyrics. While the lyrics view is open, Cadence sends the track title and known artist to [LRCLIB](https://lrclib.net/) over HTTPS and checks the duration locally. Timed lyrics follow playback; click a line to seek, scroll to read ahead, or select **Sync lyrics** to resume following the current line. Lyrics matches are cached in memory for the session. If no match is available, lyrics may not appear.
+
+## Discord Rich Presence (Windows)
+
+Discord sharing is optional and off by default. Enable **Settings → Windows & Discord → Share the current song on Discord**, keep the Discord desktop app running, and allow activity sharing in Discord. Cadence connects to Discord through its local IPC interface. It uses the public Application ID `1583965530019074201`; this ID identifies Cadence and is not a login code, password or user token.
+
+While a track is playing, Cadence shares its title, artist and playback timestamps. Pausing, stopping or disabling sharing clears the activity. Cadence does not send audio files.
+
+### Why Discord may show a question mark instead of artwork
+
+Cadence currently sends the static Rich Presence asset key `cadence-icon`, not the local track's embedded cover art. To show the Cadence logo, upload `assets/cadence-icon.png` once in the Discord Developer Portal for the Cadence application, under **Rich Presence → Art Assets**, using the exact key `cadence-icon`. If the key is missing or spelled differently, Discord can show a question-mark placeholder.
+
+Track-specific images in other players commonly use a public HTTPS cover-art URL (for example, [Spotube passes a track's `coverURL`](https://github.com/team-spotube/spotube/blob/master/composeApp/src/commonMain/rust/discord_rpc.rs#L99-L120)). Local files provide Cadence with embedded image bytes, not a public URL. Discord Rich Presence cannot fetch a local file or receive those bytes through local IPC, so Cadence cannot display arbitrary local album covers there without a publicly accessible image URL or an upload/hosting service. Cadence does not upload local artwork to a third party.
+
+Custom builds can override the Application ID at compile time with `CADENCE_DISCORD_APP_ID`. This is intended for forks that register their own Discord application.
+
+## Playback settings
+
+- **Automatically queue similar songs** controls whether Cadence builds a follow-up mix when playback starts.
+- **Crossfade tracks** is on by default with a five-second overlap. Choose an overlap from 1 to 12 seconds. Equal power aims for a steadier perceived level; linear gives a softer midpoint.
+- **Short fade when skipping tracks** overlaps manual skips by up to 450 ms.
+- Automatic transitions respect the queue, skip Repeat-one, and shorten overlaps for short tracks. Seeking ends the overlap. The displayed track and lyrics switch when the next track starts.
+- **Dark mode** and **Reduce motion** can be changed in Settings. The waveform and theme controls in the title bar are shortcuts to those preferences.
+
+## Windows notification area
+
+When **Close to tray while music is playing** is enabled, closing the window during playback keeps Cadence running in the notification area. Left-click the Cadence tray icon to reopen the window; middle-click to pause or resume; right-click for the native playback menu. The menu follows the Windows theme. Closing the window while paused or idle exits normally. Disable the setting to always exit when closing.
+
+## Preferences, cache and environment
+
+On Windows, preferences, playlists and favorites are stored in:
+
+```text
+%APPDATA%\CadenceRust\library.json
 ```
 
-On Windows the release binary is `target/release/cadence.exe`. The root Cadence.exe is a convenience copy of the initial build. To update it after a build, close the player and run `Copy-Item target/release/cadence.exe Cadence.exe -Force` in PowerShell.
+The metadata cache is stored in the CadenceRust cache directory under the user's local cache location. Music files remain in their original folders.
 
-## Library
+| Variable | Purpose |
+| --- | --- |
+| `CADENCE_MUSIC` | Use this folder instead of the default Music folder. Additional folders can still be added in Settings. |
+| `CADENCE_DATA` | Use this directory for the profile and metadata cache; useful for isolated development and tests. |
+| `CADENCE_DISCORD_APP_ID` | Compile-time Application ID override for custom builds. |
+| `CADENCE_LRCLIB_CONTACT` | Compile-time contact value for the LRCLIB client identification. |
 
-The first scan uses the system Music directory. Open Settings at the bottom of the sidebar and scroll to Music folders to add, view, remove or rescan folders. Removing a folder from the library leaves its files on disk. Click a track to play, the heart to favorite it or + to add it to a playlist.
+The last two variables are read when Cadence is compiled; setting them for an already-built executable does not change its behavior.
 
-Space toggles playback. Left and right move between tracks. Ctrl+F focuses search and Escape clears it.
+## Build and test
 
-The waveform in the title bar toggles reduced motion. The half-filled circle switches between light and dark themes. Both preferences are also available in Settings.
+Install stable Rust, CMake and the Windows MSVC C++ build tools, then run these commands from the repository root:
 
-On Windows, closing Cadence while playing keeps music running in the notification area. Left-click the Cadence tray icon to reopen, middle-click to pause or resume, and right-click for the native playback menu. Its appearance follows the Windows theme. Closing a paused or idle window exits normally. Turn this behavior off under Settings → Windows & Discord.
+```powershell
+cargo run --locked --release
+cargo fmt --all -- --check
+cargo test --locked
+```
 
-Discord Rich Presence is optional and off by default. Cadence connects to the running Discord desktop app through its local IPC interface and includes its public Application ID, so no login code is needed. The activity uses the `cadence-icon` Rich Presence asset. Upload `assets/cadence-icon.png` to that application's Rich Presence assets with the key `cadence-icon` to show the logo in Discord; local music files are not uploaded. Allow activity sharing in Discord. While playing, Cadence shares the title, artist and playback timestamps with Discord, including in the tray. Pausing or disabling sharing clears the activity. Custom builds can override the ID using the CADENCE_DISCORD_APP_ID environment variable at compile time.
+To run the tests with release optimizations, use `cargo test --locked --release`. On Windows, the release executable is `target/release/cadence.exe`. The root `Cadence.exe` is a convenience copy and may not match the latest source; update it after a build with:
 
-Settings includes dark mode, reduced motion, automatic queueing and playback transitions. Crossfade defaults to five seconds. Choose 1–12 seconds and either equal power for a steadier perceived level or linear for a softer midpoint. The optional short fade overlaps manual skips by up to 450 ms. Automatic transitions respect the queue, skip repeat-one, and shorten the overlap for short tracks. Seeking ends the overlap. The displayed track and lyrics switch when the next track starts.
+```powershell
+Copy-Item target/release/cadence.exe Cadence.exe -Force
+```
 
-Pick a song in All tracks, an artist page, or search results to queue up to 25 more local tracks. The mix prioritizes the artist, genre and album, then fills remaining slots from your library. Play all, Shuffle, and selecting tracks inside an album or playlist use the selected collection.
+Some integration tests are ignored by default because they require network access, audio output, a music fixture directory or a built update feed. The scanner/playback fixture test expects ten silent MP3 files longer than 12 seconds in `CADENCE_MUSIC`. Set `CADENCE_MUSIC` and `CADENCE_DATA` to isolated test fixtures before running tests that scan or play audio; do not point them at a personal music library.
 
-Open Queue with the list button beside Repeat. Click the list-plus icon beside a song to queue it, or right-click the track for Play next. Click an upcoming track to jump to it, use the arrows to reorder tracks, or remove a track with ×. Clear queue leaves the current song playing. Manual additions take priority over the library order and keep their positions when shuffle changes. The queue lasts for the current session.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance, [RELEASING.md](RELEASING.md) for Windows packaging, and [SECURITY.md](SECURITY.md) for security reporting.
 
-Click the now-playing artwork or title to open lyrics. While this screen is open, Cadence sends the track title and known artist to LRCLIB over HTTPS and checks duration locally. Timed lines follow playback. Click a line to seek, scroll to read ahead, or click Sync lyrics to resume following playback. Escape returns to the previous view. Matches are cached in memory for the session. The client identifies itself with the repository URL unless CADENCE_LRCLIB_CONTACT is set at compile time.
+## Source map
 
-On Windows, preferences, playlists and favorites live in `%APPDATA%\CadenceRust\library.json`. Set CADENCE_MUSIC to replace the default music directory and CADENCE_DATA to isolate settings and the metadata cache for development.
-
-## Source
-
-- src/main.rs handles the window, application state and dialogs.
-- assets/circle-black-white.svg supplies the app and tray icon; the in-app logo remains the native waveform mark. The transparent mark variants are kept in assets/ for metadata use.
-- src/updates.rs handles GitHub release checks and verified downloads for packaged Windows builds.
-- src/tray.rs handles background playback controls and src/presence.rs publishes optional Discord activity through local IPC.
-- src/panels.rs and src/paint.rs implement the interface and artwork.
-- src/queue.rs renders the queue and edits the playback order held by the deck in src/music.rs.
-- src/settings.rs groups playback, appearance and music folder controls. src/mixer.rs applies fade curves to the audio stream.
-- src/lyrics.rs handles LRCLIB lookup, timestamp parsing and lyric rendering. The ignored live_lookup test requires internet access.
-- src/theme.rs and src/motion.rs handle appearance, transitions, scrolling and playback progress.
-- src/library.rs handles navigation, filtering and saved settings.
-- src/music.rs scans files, loads metadata and plays audio.
-
-The ignored audio_and_scan test expects a CADENCE_MUSIC directory with ten silent MP3 tracks longer than 12 seconds and a working audio output. Use a separate CADENCE_DATA directory when testing.
+- `src/main.rs` — window, application state, dialogs and top-level event loop.
+- `src/panels.rs`, `src/paint.rs`, `src/theme.rs`, `src/motion.rs` — native interface, drawing, themes and transitions.
+- `src/music.rs`, `src/mixer.rs`, `src/queue.rs` — scanning, playback, transitions and queue behavior.
+- `src/library.rs`, `src/settings.rs` — library views, saved preferences and Settings.
+- `src/lyrics.rs` — LRCLIB lookup, timestamp parsing and lyric rendering.
+- `src/presence.rs`, `src/tray.rs` — optional Windows Discord activity and notification-area controls.
+- `src/updates.rs` — release checks and verified updates for packaged Windows builds.
+- `assets/` — app icon variants and the Discord upload image.
 
 ## License
 
-Cadence source is released under the [MIT License](LICENSE). Third-party dependencies retain their own licenses. Windows packages include a generated dependency notice file.
+Cadence is released under the [MIT License](LICENSE). Third-party dependencies retain their own licenses. Windows packages include a generated dependency notice file.
