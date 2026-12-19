@@ -1,6 +1,6 @@
 [package]
 name = "cadence"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A native desktop music player for local libraries"
 repository = "https://github.com/999shotoo/cadence-rust"

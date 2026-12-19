@@ -156,29 +156,13 @@ pub fn glyph(ui: &Ui, at: Pos2, kind: &str, c: Color32, size: f32) {
             (-10., -7.),
         ]),
         "heart" | "liked" => {
-            let pts: Vec<_> = (0..=36)
-                .map(|i| {
-                    let t = i as f32 * std::f32::consts::TAU / 36.;
-                    q(
-                        10. * t.sin().powi(3),
-                        -0.56
-                            * (13. * t.cos()
-                                - 5. * (2. * t).cos()
-                                - 2. * (3. * t).cos()
-                                - (4. * t).cos()),
-                    )
-                })
-                .collect();
-            if kind == "liked" {
-                for pair in pts.windows(2) {
-                    p.add(Shape::convex_polygon(
-                        vec![at, pair[0], pair[1]],
-                        c,
-                        Stroke::NONE,
-                    ));
-                }
-            }
-            p.add(Shape::line(pts, stroke));
+            p.text(
+                at,
+                Align2::CENTER_CENTER,
+                if kind == "liked" { "♥" } else { "♡" },
+                FontId::proportional(size + 2.),
+                c,
+            );
         }
         "queue" => {
             for y in [-7., 0., 7.] {
