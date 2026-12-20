@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Embed the app icon in the Windows executable so packaged shortcuts and taskbar entries use Cadence branding.
+
 ## 0.1.1
 
 - Replace the custom-drawn favorite icon with standard outline and filled heart glyphs.

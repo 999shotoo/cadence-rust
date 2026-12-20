@@ -147,6 +147,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance, [RELEASING.md]
 - `src/lyrics.rs` — LRCLIB lookup, timestamp parsing and lyric rendering.
 - `src/presence.rs`, `src/tray.rs` — optional Windows Discord activity and notification-area controls.
 - `src/updates.rs` — release checks and verified updates for packaged Windows builds.
+- `build.rs` — embeds the Windows executable icon from `assets/cadence.ico`.
 - `assets/` — app icon variants and the Discord upload image.
 
 ## License
