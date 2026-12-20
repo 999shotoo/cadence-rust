@@ -264,8 +264,8 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get starte
 Released under the [MIT License](LICENSE). Third-party dependencies keep their own licenses, and Windows packages include a generated dependency notice file.
 
 Made with 🦀 and a lot of music.
-
+<!-- 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/mark-white-transparent.svg">
   <img src="assets/mark-black-transparent.svg" alt="" width="32">
-</picture>
+</picture> -->
